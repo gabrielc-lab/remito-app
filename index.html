@@ -1,1004 +1,733 @@
-<!DOCTYPE html>
-<html lang="es" class="h-full bg-slate-100">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RemitoScan PRO - Escáner de Remitos & Google Sheets</title>
-
-    <!-- Meta Tags para Previsualización en WhatsApp / Open Graph -->
-    <meta property="og:title" content="RemitoScan PRO - Control de Remitos por OCR & Google Sheets">
-    <meta property="og:description" content="Escanea remitos por foto, clasifica Ingreso/Egreso y sincroniza en tiempo real con Google Sheets.">
-    <meta property="og:type" content="website">
-    <meta property="og:image" content="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80">
-    <meta name="theme-color" content="#0f172a">
-
-    <!-- Configuración para PWA (Instalar en el celular) -->
-    <meta name="mobile-web-app-capable" content="yes">
+<!-- Logo SVG integrado en pestaña y metadatos de app -->
+    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f19'/%3E%3Ccircle cx='32' cy='34' r='19' fill='none' stroke='%23f59e0b' stroke-width='4'/%3E%3Cline x1='32' y1='34' x2='42' y2='24' stroke='%233b82f6' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='26' y='6' width='12' height='5' rx='2' fill='%23f59e0b'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="RemitoScan">
+    <meta name="apple-mobile-web-app-title" content="IE-Pro">
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <!-- OCR Tesseract.js -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-    </style>
-</head>
-<body class="h-full text-slate-800 antialiased flex flex-col">
-
-    <!-- Header / Navbar Top -->
-    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="bg-gradient-to-tr from-emerald-500 to-teal-400 p-2 rounded-xl text-slate-950 font-bold shadow-lg shadow-emerald-500/20">
-                    <i class="ph ph-scan text-2xl"></i>
-                </div>
-                <div>
-                    <h1 class="font-bold text-lg leading-none tracking-tight">RemitoScan <span class="text-emerald-400 text-xs font-semibold uppercase px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded ml-1">Google Sheets</span></h1>
-                    <p class="text-xs text-slate-400 mt-0.5">Control de Ingresos y Egresos por OCR</p>
-                </div>
-            </div>
-            
-            <div class="flex items-center space-x-2">
-                <!-- Se eliminan los botones de instructivo del header -->
-            </div>
+    <!-- Encabezado con Logo + Pestaña Única -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#161b22] p-2 rounded-xl border border-[#30363d]">
+        <div class="flex items-center gap-2.5 px-1">
+            <!-- Logo SVG de Cronómetro Industrial -->
+            <svg width="28" height="28" viewBox="0 0 64 64" class="shrink-0 rounded-lg" aria-label="Logo IE-Pro">
+                <rect width="64" height="64" rx="14" fill="#0b0f19"/>
+                <circle cx="32" cy="34" r="19" fill="none" stroke="#f59e0b" stroke-width="4"/>
+                <line x1="32" y1="34" x2="42" y2="24" stroke="#3b82f6" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="32" cy="34" r="3" fill="#f59e0b"/>
+                <rect x="26" y="6" width="12" height="5" rx="2" fill="#f59e0b"/>
+            </svg>
+            <span class="text-xs font-bold text-gray-200 tracking-wide">IE-Pro Tiempos</span>
         </div>
-    </header>
-
-    <!-- Main Container -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-        <!-- Se elimina el Banner Explicativo de GitHub Pages & Sheets -->
-
-        <!-- Tarjetas de Estadísticas Rápidas -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-[11px] font-bold text-slate-400 uppercase">Total Remitos</p>
-                    <p id="stat-total" class="text-xl font-black text-slate-800">0</p>
-                </div>
-                <div class="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center text-slate-600">
-                    <i class="ph ph-files text-xl"></i>
-                </div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-[11px] font-bold text-emerald-600 uppercase">Ingresos</p>
-                    <p id="stat-ingresos" class="text-xl font-black text-emerald-600">0</p>
-                </div>
-                <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
-                    <i class="ph ph-arrow-circle-down text-xl"></i>
-                </div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-[11px] font-bold text-rose-600 uppercase">Egresos</p>
-                    <p id="stat-egresos" class="text-xl font-black text-rose-600">0</p>
-                </div>
-                <div class="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-600">
-                    <i class="ph ph-arrow-circle-up text-xl"></i>
-                </div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-[11px] font-bold text-sky-600 uppercase">Hoy</p>
-                    <p id="stat-today" class="text-xl font-black text-sky-600">0</p>
-                </div>
-                <div class="w-10 h-10 bg-sky-50 rounded-xl flex items-center justify-center text-sky-600">
-                    <i class="ph ph-calendar-check text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- Section: Capture & Form Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <!-- Scanner Box (Left Column) -->
-            <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div>
-                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-3">
-                        <i class="ph ph-camera text-xl text-emerald-600"></i>
-                        Captura de Remito
-                    </h2>
-
-                    <!-- Camera / Upload Viewport -->
-                    <div id="drop-area" onclick="triggerCamera()" class="relative border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-emerald-500 transition bg-slate-50 min-h-[220px] flex flex-col items-center justify-center group cursor-pointer overflow-hidden">
-                        
-                        <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event)">
-                        
-                        <!-- Placeholder State -->
-                        <div id="upload-placeholder" class="space-y-2 py-4">
-                            <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto group-hover:scale-110 transition duration-300">
-                                <i class="ph ph-camera-plus text-2xl"></i>
-                            </div>
-                            <div>
-                                <p class="text-sm font-semibold text-slate-700">Tocar para sacar foto al Remito</p>
-                                <p class="text-xs text-slate-400 mt-0.5">O subir archivo de imagen</p>
-                            </div>
-                        </div>
-
-                        <!-- Image Preview -->
-                        <img id="image-preview" class="hidden absolute inset-0 w-full h-full object-contain p-2 bg-slate-950/90 rounded-xl z-10" alt="Previsualización Remito" />
-
-                        <!-- OCR Processing Overlay -->
-                        <div id="ocr-loading" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center text-white p-4">
-                            <div class="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-                            <p class="text-sm font-semibold">Procesando OCR...</p>
-                            <p id="ocr-status-text" class="text-xs text-slate-300 mt-1">Escaneando número de remito...</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-4 flex gap-2">
-                    <button onclick="triggerCamera()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 transition">
-                        <i class="ph ph-aperture text-base"></i> Abrir Cámara
-                    </button>
-                    <button id="btn-retake" onclick="resetCapture()" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
-                        <i class="ph ph-arrows-counter-clockwise text-base"></i> Cambiar Foto
-                    </button>
-                </div>
-            </div>
-
-            <!-- Form / Data Confirmation Box (Right Column) -->
-            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div>
-                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-4">
-                        <i class="ph ph-note-pencil text-xl text-emerald-600"></i>
-                        Datos del Registro
-                    </h2>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        
-                        <!-- ID Generado (Solo Lectura) -->
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                    ID Interno Autogenerado
-                                </label>
-                                <button onclick="resetIdCounter()" type="button" class="text-[10px] text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1">
-                                    <i class="ph ph-arrows-counter-clockwise"></i> Reiniciar
-                                </button>
-                            </div>
-                            <div class="relative">
-                                <input type="text" id="input-id" readonly class="w-full bg-slate-100 border border-slate-200 text-slate-600 font-mono text-sm rounded-xl px-3.5 py-2.5 font-bold cursor-not-allowed">
-                                <i class="ph ph-lock-key absolute right-3 top-3 text-slate-400"></i>
-                            </div>
-                        </div>
-
-                        <!-- Número de Remito Reconocido -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                Nº de Remito Detectado <span class="text-rose-500">*</span>
-                            </label>
-                            <div class="relative">
-                                <input type="text" id="input-remito" placeholder="Ej: 0001-00023412" class="w-full bg-white border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-slate-900 font-mono text-sm rounded-xl px-3.5 py-2.5 transition outline-none font-bold">
-                                <i class="ph ph-barcode absolute right-3 top-3 text-slate-400"></i>
-                            </div>
-                            <p class="text-[10px] text-slate-400 mt-1">Se detecta por OCR o se puede editar manualmente.</p>
-                        </div>
-
-                        <!-- Fecha Autogenerada -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                                Fecha de Registro
-                            </label>
-                            <input type="text" id="input-fecha" readonly class="w-full bg-slate-100 border border-slate-200 text-slate-600 text-sm rounded-xl px-3.5 py-2.5 cursor-not-allowed">
-                        </div>
-
-                        <!-- Hora Autogenerada -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                                Hora de Registro
-                            </label>
-                            <input type="text" id="input-hora" readonly class="w-full bg-slate-100 border border-slate-200 text-slate-600 text-sm rounded-xl px-3.5 py-2.5 cursor-not-allowed">
-                        </div>
-
-                    </div>
-
-                    <!-- Campo de Observaciones Adicionales -->
-                    <div class="mt-4">
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Observaciones (Opcional)
-                        </label>
-                        <input type="text" id="input-obs" placeholder="Ej: Proveedor Lácteos S.A. / Bultos ok" class="w-full bg-white border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-slate-900 text-xs rounded-xl px-3.5 py-2 transition outline-none">
-                    </div>
-
-                    <!-- Campos Opcionales: Proveedor y Teléfono -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                Proveedor <span class="text-slate-400 font-normal">(Opcional)</span>
-                            </label>
-                            <div class="relative">
-                                <input type="text" id="input-proveedor" placeholder="Ej: Distribuidora Perez S.A." class="w-full bg-white border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-slate-900 text-xs rounded-xl px-3.5 py-2 transition outline-none">
-                                <i class="ph ph-storefront absolute right-3 top-2.5 text-slate-400 text-sm"></i>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                                Teléfono Proveedor <span class="text-slate-400 font-normal">(Opcional)</span>
-                            </label>
-                            <div class="relative">
-                                <input type="tel" id="input-telefono" placeholder="Ej: +54 9 11 1234-5678" class="w-full bg-white border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-slate-900 text-xs rounded-xl px-3.5 py-2 transition outline-none">
-                                <i class="ph ph-phone absolute right-3 top-2.5 text-slate-400 text-sm"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Action Buttons: INGRESO / EGRESO -->
-                <div class="mt-6 pt-4 border-t border-slate-100">
-                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 text-center">Seleccionar Tipo de Movimiento para Guardar</p>
-                    <div class="grid grid-cols-2 gap-3">
-                        <button id="btn-ingreso" onclick="saveRecord('Ingreso')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
-                            <i class="ph ph-arrow-circle-down text-xl"></i>
-                            INGRESO
-                        </button>
-                        
-                        <button id="btn-egreso" onclick="saveRecord('Egreso')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center justify-center gap-2">
-                            <i class="ph ph-arrow-circle-up text-xl"></i>
-                            EGRESO
-                        </button>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- Section: Sheet / Table Data -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-            
-            <!-- Table Controls / Header -->
-            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                    <i class="ph ph-table text-xl text-slate-700"></i>
-                    <h3 class="font-bold text-slate-800 text-sm">Planilla de Remitos Registrados</h3>
-                    <span id="record-count" class="bg-slate-200 text-slate-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
-                </div>
-
-                <!-- Search & Filters -->
-                <div class="flex items-center gap-2">
-                    <button onclick="exportToCSV()" class="bg-white border border-slate-300 text-slate-700 text-xs px-2.5 py-1.5 rounded-xl font-semibold hover:bg-slate-50 flex items-center gap-1">
-                        <i class="ph ph-download-simple text-emerald-600 text-sm"></i> CSV
-                    </button>
-                    <div class="relative flex-1 sm:w-56">
-                        <input type="text" id="search-input" onkeyup="filterRecords()" placeholder="Buscar remito, ID u obs..." class="w-full bg-white border border-slate-300 text-slate-800 text-xs rounded-xl pl-8 pr-3 py-1.5 focus:border-emerald-500 focus:outline-none">
-                        <i class="ph ph-magnifying-glass absolute left-2.5 top-2 text-slate-400 text-sm"></i>
-                    </div>
-
-                    <select id="filter-type" onchange="filterRecords()" class="bg-white border border-slate-300 text-slate-800 text-xs rounded-xl px-2.5 py-1.5 focus:border-emerald-500 focus:outline-none">
-                        <option value="ALL">Todos los tipos</option>
-                        <option value="Ingreso">Solo Ingresos</option>
-                        <option value="Egreso">Solo Egresos</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Table Container -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-100/70 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                            <th class="p-3">Foto</th>
-                            <th class="p-3">ID Interno</th>
-                            <th class="p-3">Nº Remito</th>
-                            <th class="p-3">Tipo</th>
-                            <th class="p-3">Fecha y Hora</th>
-                            <th class="p-3">Proveedor / Tel.</th>
-                            <th class="p-3">Observaciones</th>
-                            <th class="p-3 text-right">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="records-tbody" class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                        <!-- Dynamic Records Rendered Here -->
-                    </tbody>
-                </table>
-
-                <!-- Empty State -->
-                <div id="empty-state" class="p-8 text-center text-slate-400 space-y-2">
-                    <i class="ph ph-folder-open text-4xl text-slate-300"></i>
-                    <p class="text-xs font-medium">No hay remitos registrados todavía.</p>
-                </div>
-            </div>
-
-        </div>
-
-    </main>
-
-    <!-- Modal Google Sheets Script Config -->
-    <div id="sheets-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="relative bg-white rounded-2xl max-w-lg w-full overflow-hidden flex flex-col shadow-2xl">
-            <div class="flex items-center justify-between p-4 border-b border-slate-100 bg-emerald-950 text-white">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="ph ph-file-spreadsheet text-emerald-400 text-xl"></i> Conectar con Google Sheets (Google Apps Script)
-                </h3>
-                <button onclick="closeSheetsConfigModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
-                    <i class="ph ph-x text-xl"></i>
-                </button>
-            </div>
-            
-            <div class="p-5 space-y-4 text-xs text-slate-600 leading-relaxed overflow-y-auto max-h-[75vh]">
-                <p>
-                    Esta aplicación ya está configurada con tu script de Google Sheets.
-                </p>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-800 uppercase mb-1">Código Google Apps Script configurado</label>
-                    <textarea readonly class="w-full bg-slate-900 text-emerald-400 font-mono text-[10px] p-2.5 rounded-xl h-28 border border-slate-800 focus:outline-none select-all" id="apps-script-code">
-function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  var data = JSON.parse(e.postData.contents);
-  var fotoCell = data.image ? '=IMAGE("' + data.image + '")' : 'Sin Foto';
-  sheet.appendRow([data.id, data.remito, data.tipo, data.fecha, data.hora, data.proveedor, data.telefono, data.observaciones, fotoCell]);
-  return ContentService.createTextOutput(JSON.stringify({"result":"success"})).setMimeType(ContentService.MimeType.JSON);
-}</textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-800 uppercase mb-1">URL Web App Conectada</label>
-                    <input type="text" id="input-sheets-url" class="w-full bg-slate-50 border border-slate-300 text-slate-900 font-mono text-xs rounded-xl p-2.5 focus:border-emerald-500 outline-none">
-                </div>
-            </div>
-
-            <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-                <button onclick="closeSheetsConfigModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded-xl font-bold text-xs">Cancelar</button>
-                <button onclick="saveSheetsUrl()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl font-bold text-xs">Guardar Conexión</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Guía GitHub Pages -->
-    <div id="github-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="relative bg-white rounded-2xl max-w-lg w-full overflow-hidden flex flex-col shadow-2xl">
-            <div class="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-900 text-white">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="ph ph-github-logo text-emerald-400 text-xl"></i> Crear Link `.github.io` Gratis
-                </h3>
-                <button onclick="closeGitHubGuideModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
-                    <i class="ph ph-x text-xl"></i>
-                </button>
-            </div>
-            
-            <div class="p-5 space-y-4 text-xs text-slate-600 leading-relaxed overflow-y-auto max-h-[75vh]">
-                <p>
-                    Para tener un link profesional como <span class="font-mono text-emerald-700 bg-emerald-50 px-1 font-bold">https://tu-usuario.github.io/remito-app</span> para enviar por WhatsApp:
-                </p>
-
-                <div class="space-y-3">
-                    <div class="flex gap-3 items-start bg-slate-50 p-3 rounded-xl border border-slate-200">
-                        <span class="bg-emerald-600 text-white font-bold rounded-lg w-6 h-6 flex items-center justify-center flex-shrink-0 text-xs">1</span>
-                        <div>
-                            <p class="font-bold text-slate-800">Crea una cuenta en GitHub.com</p>
-                            <p class="text-slate-500 mt-0.5">Ingresa a <a href="https://github.com" target="_blank" class="text-emerald-600 underline font-bold">github.com</a> y regístrate gratis.</p>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-3 items-start bg-slate-50 p-3 rounded-xl border border-slate-200">
-                        <span class="bg-emerald-600 text-white font-bold rounded-lg w-6 h-6 flex items-center justify-center flex-shrink-0 text-xs">2</span>
-                        <div>
-                            <p class="font-bold text-slate-800">Crea un Repositorio</p>
-                            <p class="text-slate-500 mt-0.5">Haz clic en <strong>New Repository</strong>, nómbralo <code class="bg-slate-200 px-1 py-0.5 rounded font-mono text-slate-900">remito-app</code> y marca <strong>Public</strong>.</p>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-3 items-start bg-slate-50 p-3 rounded-xl border border-slate-200">
-                        <span class="bg-emerald-600 text-white font-bold rounded-lg w-6 h-6 flex items-center justify-center flex-shrink-0 text-xs">3</span>
-                        <div>
-                            <p class="font-bold text-slate-800">Sube este código como index.html</p>
-                            <p class="text-slate-500 mt-0.5">Sube el archivo <code class="bg-slate-200 px-1 py-0.5 rounded font-mono text-slate-900">index.html</code> al repositorio.</p>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-3 items-start bg-slate-50 p-3 rounded-xl border border-slate-200">
-                        <span class="bg-emerald-600 text-white font-bold rounded-lg w-6 h-6 flex items-center justify-center flex-shrink-0 text-xs">4</span>
-                        <div>
-                            <p class="font-bold text-slate-800">Activa GitHub Pages</p>
-                            <p class="text-slate-500 mt-0.5">Ve a <strong>Settings > Pages</strong>, en Source selecciona la rama <code class="bg-slate-200 px-1 py-0.5 rounded font-mono text-slate-900">main</code> y guarda.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-end">
-                <button onclick="closeGitHubGuideModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-bold text-xs">Entendido</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal para ver Foto Completa -->
-    <div id="image-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="relative max-w-3xl w-full flex flex-col items-center">
-            <button onclick="closeModal()" class="absolute -top-10 right-0 text-white text-2xl hover:text-emerald-400">
-                <i class="ph ph-x-circle text-3xl"></i>
+        <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-instalar-app" onclick="instalarAppMovil()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition">
+                📲 Instalar App
             </button>
-            <img id="modal-img" src="" alt="Remito Ampliado" class="max-h-[80vh] w-auto rounded-xl object-contain shadow-2xl border border-slate-800">
-            <p id="modal-caption" class="text-white text-xs font-mono mt-3 bg-slate-800 px-3 py-1 rounded-full"></p>
+            <button type="button" onclick="compartirAppEnlace()" class="bg-[#21262d] hover:bg-[#30363d] text-gray-200 border border-[#30363d] text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition">
+                🔗 Compartir
+            </button>
         </div>
     </div>
 
-    <!-- Application Script -->
-    <script>
-        // State Management
-        const FIXED_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwvlUDMd0rjDmogf2pn-Ji67WVKLh_xQN16FwuiTrq8d8oebbTs76t-kuOfUg3SboG5/exec';
-        
-        let googleSheetsUrl = FIXED_SHEETS_URL;
-        let records = JSON.parse(localStorage.getItem('remito_records')) || [];
-        let idCounter = parseInt(localStorage.getItem('remito_id_counter'), 10) || 1;
-        let currentImageData = null;
+    <nav class="flex overflow-x-auto space-x-1 bg-[#161b22] p-1.5 rounded-xl border border-[#30363d]">
+        <button type="button" id="tab-btn-1" class="tab-btn bg-blue-600 text-white text-xs font-medium px-4 py-2 rounded-lg whitespace-nowrap shadow">Cronómetro</button>
+    </nav>
 
-        function forceCloseAllModals() {
-            ['sheets-modal', 'github-modal', 'image-modal', 'ocr-loading'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.classList.add('hidden');
+    <!-- SECCIÓN 1 -->
+    <div id="seccion-1" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Columna Izquierda: Cronómetro Principal -->
+        <div class="lg:col-span-5 space-y-4">
+            <div class="app-card p-4 rounded-xl shadow-lg space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="bg-[#21262d] border border-[#30363d] text-gray-300 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">CRONÓMETRO DIGITAL</span>
+                    <span id="txt-tomas" class="text-xs text-gray-400">Tomas: 0</span>
+                </div>
+                <div class="bg-[#0b0f19] border border-[#30363d] py-6 rounded-xl text-center shadow-inner">
+                    <div id="display-cronometro" class="text-4xl md:text-5xl font-mono font-extrabold text-amber-500 tracking-wider">00:00.00</div>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="toggleCronometro()" id="b-start" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition">▶ Iniciar / Parar</button>
+                    <button type="button" onclick="registrarLap()" id="b-lap" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition">⏱ Registrar Lap</button>
+                    <button type="button" onclick="resetCronometro()" class="bg-[#21262d] hover:bg-red-900/50 text-gray-300 border border-[#30363d] text-xs px-3 py-2.5 rounded-lg shadow transition" title="Reiniciar Tomas">🔄</button>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 px-1 font-mono">
+                    <div>ACUMULADO TOTAL: <span id="txt-acumulado" class="text-gray-200 font-semibold">00:00.00</span></div>
+                    <div>ÚLTIMO LAP: <span id="txt-lap" class="text-gray-200 font-semibold">00:00.00</span></div>
+                </div>
+            </div>
+            <!-- Elemento Activo -->
+            <div class="app-card p-4 rounded-xl shadow-lg space-y-3">
+                <label class="text-xs font-bold text-gray-300 uppercase tracking-wide">ELEMENTO / OPERACIÓN ACTIVA:</label>
+                <select id="select-elemento" onchange="actualizarSeleccionActiva()" class="w-full bg-[#0b0f19] border border-[#30363d] text-gray-200 text-xs rounded-lg p-2.5 focus:outline-none focus:border-blue-500">
+                </select>
+                <div class="space-y-1.5 pt-1">
+                    <div class="flex justify-between text-xs font-medium text-gray-300">
+                        <span>VALORACIÓN DEL RITMO (OIT %):</span>
+                        <span id="ritmo-val" class="bg-[#0b0f19] border border-[#30363d] px-2 py-0.5 rounded text-amber-400 font-mono">100 %</span>
+                    </div>
+                    <input type="range" id="range-ritmo" min="50" max="150" value="100" oninput="actualizarRitmo(this.value)" class="w-full accent-blue-600 bg-[#0b0f19] rounded-lg h-2 cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Tarjeta de Ciclo y Tabla -->
+        <div class="lg:col-span-7 space-y-4">
+            <div class="app-card p-4 rounded-xl shadow-lg space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-[#30363d] pb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-200 flex items-center space-x-1.5">
+                            <span>📋</span><span>Desglose de Elementos</span>
+                        </h2>
+                        <p class="text-[11px] text-gray-400">Toca cualquier nombre, tipo o toma para editar directamente</p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button type="button" onclick="toggleCronometroCiclo()" class="bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition flex items-center space-x-1">
+                            <span>⏱</span><span>Tiempo Ciclo Total</span>
+                        </button>
+                        <button type="button" onclick="abrirModalNuevoElemento()" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition">
+                            + Nuevo Elemento
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TARJETA TIEMPO DE CICLO TOTAL OPERACIÓN -->
+                <div class="bg-[#0b0f19] border border-[#30363d] p-3.5 rounded-xl space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div onclick="toggleCronometroCiclo()" class="bg-amber-500/20 text-amber-400 p-2.5 rounded-lg text-lg shadow cursor-pointer">⏱</div>
+                            <div>
+                                <span class="text-[10px] text-gray-400 uppercase tracking-wider block">PROMEDIO CICLO TOTAL OPERACIÓN</span>
+                                <div class="text-2xl font-mono font-extrabold text-amber-400 tracking-wide flex items-center gap-1">
+                                    <span id="txt-ciclo-total">0.00</span>
+                                    <span class="text-sm font-normal text-amber-500">s</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="toggleCronometroCiclo()" id="b-ciclo-start" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition">
+                                ▶ Iniciar
+                            </button>
+                            <button type="button" onclick="resetCronometroCiclo()" class="bg-[#21262d] hover:bg-red-900/50 text-gray-300 border border-[#30363d] text-xs p-2 rounded-lg shadow transition">
+                                🔄
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row justify-between text-[11px] text-gray-400 border-t border-[#30363d] pt-2 font-mono w-full">
+                        <div>Suma Promedios (To): <span id="txt-suma-to" class="text-blue-400 font-semibold">0.00 s</span></div>
+                        <div id="txt-remanente" class="text-amber-300 font-semibold">--</div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Elementos con Edición Directa -->
+                <div class="overflow-x-auto border border-[#30363d] rounded-xl max-h-[420px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#0b0f19] text-[10px] text-gray-400 border-b border-[#30363d] sticky top-0 z-10">
+                                <th class="p-2.5 font-semibold"># / ELEMENTO (EDITABLE)</th>
+                                <th class="p-2.5 font-semibold text-center">TIPO</th>
+                                <th class="p-2.5 font-semibold text-center">N (TOMAS)</th>
+                                <th class="p-2.5 font-semibold text-right">TO PROM (S)</th>
+                                <th class="p-2.5 font-semibold text-center">RITMO (%)</th>
+                                <th class="p-2.5 font-semibold text-right">TB (S)</th>
+                                <th class="p-2.5 font-semibold text-center">ACCIÓN</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-tabla-elementos" class="text-xs divide-y divide-[#30363d]">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Script Completo e Integrado -->
+<script>
+    let timerInterval = null;
+    let tiempoInicioElemento = 0;
+    let acumuladoPausaElemento = 0;
+    let estaCorriendo = false;
+    let contadorTomasTotales = 0;
+    let tiempoAcumuladoGeneralMs = 0;
+
+    let cicloInterval = null;
+    let cicloInicio = 0;
+    let cicloAcumuladoPausa = 0;
+    let estaCorriendoCiclo = false;
+
+    let filaTomasAbierta = -1;
+    let deferredInstallPrompt = null;
+
+    let elementosEstudio = [
+        { id: 1, nombre: "Alineación de conformadores", tipo: "Manual", tomas: [], ritmo: 100 },
+        { id: 2, nombre: "Es cuadrado", tipo: "Manual", tomas: [], ritmo: 100 },
+        { id: 3, nombre: "Colocación de desmoldante", tipo: "Manual", tomas: [], ritmo: 100 },
+        { id: 4, nombre: "Colocación de armadura", tipo: "Manual", tomas: [], ritmo: 100 },
+        { id: 5, nombre: "Colocación de insertos", tipo: "Manual", tomas: [], ritmo: 100 }
+    ];
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btnInst = document.getElementById('btn-instalar-app');
+        if (btnInst) btnInst.classList.remove('hidden');
+    });
+
+    function instalarAppMovil() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(() => {
+                deferredInstallPrompt = null;
+                const btnInst = document.getElementById('btn-instalar-app');
+                if (btnInst) btnInst.classList.add('hidden');
             });
+        } else {
+            alert("En tu navegador, usa el menú (⋮ o Compartir) y elige 'Agregar a la pantalla principal'.");
         }
+    }
 
-        // Helper para optimizar y ajustar tamaño de imagen
-        function compressImageForSheets(base64Str, maxWidth = 800, quality = 0.6) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.src = base64Str;
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
-
-                    if (width > maxWidth) {
-                        height = Math.round((height * maxWidth) / width);
-                        width = maxWidth;
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.fillStyle = '#FFFFFF';
-                    ctx.fillRect(0, 0, width, height);
-                    ctx.drawImage(img, 0, 0, width, height);
-                    resolve(canvas.toDataURL('image/jpeg', quality));
-                };
-                img.onerror = () => resolve(null);
+    function compartirAppEnlace() {
+        const urlLimpia = "https://gabriel-cast.github.io/met-tiem/index.html";
+        if (navigator.share) {
+            navigator.share({
+                title: "IE-Pro Tiempos",
+                text: "App de Métodos y Tiempos - IE-Pro",
+                url: urlLimpia
+            }).catch(() => {});
+        } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(urlLimpia).then(() => {
+                alert("Enlace copiado: " + urlLimpia);
             });
+        } else {
+            prompt("Copia el enlace de la app:", urlLimpia);
         }
+    }
 
-        // Initialize App
-        window.onload = function() {
-            forceCloseAllModals();
-            localStorage.setItem('remito_sheets_url', FIXED_SHEETS_URL);
-            updateTimestamp();
-            generateNextId();
-            renderRecords();
-            updateStats();
-            checkSheetsStatus();
-            
-            // Re-update timestamps every minute
-            setInterval(updateTimestamp, 60000);
+    function configurarPWAEnLinea() {
+        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
+
+        const svgLogo = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230b0f19'/><circle cx='96' cy='102' r='56' fill='none' stroke='%23f59e0b' stroke-width='11'/><line x1='96' y1='102' x2='126' y2='72' stroke='%233b82f6' stroke-width='11' stroke-linecap='round'/><circle cx='96' cy='102' r='8' fill='%23f59e0b'/><rect x='78' y='18' width='36' height='14' rx='6' fill='%23f59e0b'/></svg>`;
+        const iconUrl = "data:image/svg+xml," + encodeURIComponent(svgLogo);
+
+        const manifestData = {
+            name: "IE-Pro Métodos y Tiempos",
+            short_name: "IE-Pro",
+            start_url: "https://gabriel-cast.github.io/met-tiem/index.html",
+            scope: "https://gabriel-cast.github.io/met-tiem/",
+            display: "standalone",
+            background_color: "#0b0f19",
+            theme_color: "#0b0f19",
+            icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any" }]
         };
 
-        function checkSheetsStatus() {
-            const badge = document.getElementById('sheets-status-badge');
-            if (badge) {
-                badge.innerText = 'Sheets Conectado ✓';
-                badge.className = 'bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full border border-emerald-500/30';
-            }
-            const inputUrl = document.getElementById('input-sheets-url');
-            if (inputUrl) {
-                inputUrl.value = googleSheetsUrl;
-            }
+        const blobManifest = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
+        const manifestURL = URL.createObjectURL(blobManifest);
+        const linkManifest = document.createElement("link");
+        linkManifest.rel = "manifest";
+        linkManifest.href = manifestURL;
+        document.head.appendChild(linkManifest);
+
+        if ("serviceWorker" in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'ie-pro-cache-v1';
+                self.addEventListener('install', (e) => {
+                    self.skipWaiting();
+                    e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./index.html'])));
+                });
+                self.addEventListener('activate', (e) => {
+                    e.waitUntil(self.clients.claim());
+                });
+                self.addEventListener('fetch', (e) => {
+                    if (e.request.method !== 'GET') return;
+                    e.respondWith(
+                        fetch(e.request).then((res) => {
+                            const copia = res.clone();
+                            caches.open(CACHE_NAME).then((c) => c.put(e.request, copia));
+                            return res;
+                        }).catch(() => caches.match(e.request))
+                    );
+                });
+            `;
+            const blobSW = new Blob([swCode], { type: "application/javascript" });
+            const swURL = URL.createObjectURL(blobSW);
+            navigator.serviceWorker.register(swURL, { scope: "./" }).catch(() => {});
         }
+    }
 
-        function saveSheetsUrl() {
-            const url = document.getElementById('input-sheets-url').value.trim() || FIXED_SHEETS_URL;
-            googleSheetsUrl = url;
-            localStorage.setItem('remito_sheets_url', url);
-            checkSheetsStatus();
-            closeSheetsConfigModal();
+    window.onload = function() {
+        configurarPWAEnLinea();
+        actualizarSelectElementos();
+        renderizarTablaElementos();
+        recalcularTotales();
+    };
+
+    function actualizarSelectElementos() {
+        let select = document.getElementById('select-elemento');
+        if(!select) return;
+        let valorActual = select.value;
+        select.innerHTML = "";
+        elementosEstudio.forEach((el, index) => {
+            let opt = document.createElement('option');
+            opt.value = index;
+            opt.text = `${index + 1}. ${el.nombre} (${el.tipo})`;
+            select.appendChild(opt);
+        });
+        if (valorActual !== "" && valorActual < select.options.length) {
+            select.value = valorActual;
+        } else if (select.options.length > 0) {
+            select.value = 0;
         }
+    }
 
-        // Generar ID Unico Incremental
-        function generateNextId() {
-            const formattedId = 'REC-' + String(idCounter).padStart(4, '0');
-            const inputId = document.getElementById('input-id');
-            if (inputId) inputId.value = formattedId;
-        }
+    function calcularPromedio(arrayTomas) {
+        if (!arrayTomas || arrayTomas.length === 0) return 0;
+        let suma = arrayTomas.reduce((a, b) => a + b, 0);
+        return suma / arrayTomas.length;
+    }
 
-        // Reiniciar Contador de ID a 1 o al valor deseado
-        function resetIdCounter() {
-            const newNum = prompt("Ingresa el número desde el cual quieres reiniciar el ID (ej: 1 para REC-0001):", "1");
-            if (newNum !== null) {
-                const parsed = parseInt(newNum, 10);
-                if (!isNaN(parsed) && parsed > 0) {
-                    idCounter = parsed;
-                    localStorage.setItem('remito_id_counter', idCounter.toString());
-                    generateNextId();
-                } else {
-                    alert("Por favor ingresa un número válido mayor a 0.");
-                }
-            }
-        }
+    function renderizarTablaElementos() {
+        let cuerpo = document.getElementById('cuerpo-tabla-elementos');
+        if(!cuerpo) return;
+        cuerpo.innerHTML = "";
 
-        // Actualizar Fecha y Hora Actuales
-        function updateTimestamp() {
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-            const timeStr = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        elementosEstudio.forEach((el, index) => {
+            let promedioTo = calcularPromedio(el.tomas);
+            let tb = ((promedioTo * el.ritmo) / 100).toFixed(2);
+            let nTomas = el.tomas.length;
+            let estaAbierto = (filaTomasAbierta === index);
 
-            const inputFecha = document.getElementById('input-fecha');
-            const inputHora = document.getElementById('input-hora');
-            if (inputFecha) inputFecha.value = dateStr;
-            if (inputHora) inputHora.value = timeStr;
-        }
+            let fila = document.createElement('tr');
+            fila.className = "hover:bg-[#1f242c] transition";
+            fila.innerHTML = `
+                <td class="p-2 font-medium text-gray-200">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-gray-500 font-mono text-[11px]">${index + 1}.</span>
+                        <input type="text" value="${el.nombre.replace(/"/g, '&quot;')}" 
+                               onchange="cambiarNombreElemento(${index}, this.value)"
+                               class="w-full min-w-[140px] bg-transparent hover:bg-[#0b0f19] focus:bg-[#0b0f19] border border-transparent focus:border-blue-500 rounded px-1.5 py-1 text-gray-200 text-xs focus:outline-none">
+                    </div>
+                </td>
+                <td class="p-2 text-center">
+                    <select onchange="cambiarTipoElemento(${index}, this.value)" 
+                            class="bg-[#21262d] text-gray-300 text-[10px] px-1.5 py-1 rounded border border-[#30363d] focus:outline-none focus:border-blue-500 cursor-pointer">
+                        <option value="Manual" ${el.tipo === 'Manual' ? 'selected' : ''}>Manual</option>
+                        <option value="Máquina" ${el.tipo === 'Máquina' ? 'selected' : ''}>Máquina</option>
+                        <option value="Interno" ${el.tipo === 'Interno' ? 'selected' : ''}>Interno</option>
+                    </select>
+                </td>
+                <td class="p-2 text-center font-mono">
+                    <button type="button" onclick="toggleDetalleTomas(${index})" 
+                            class="px-2 py-0.5 rounded border text-xs font-bold transition ${estaAbierto ? 'bg-blue-600 text-white border-blue-500' : 'bg-[#21262d] hover:bg-[#30363d] text-blue-400 border-[#30363d]'}"
+                            title="Toca para ver o editar tomas individuales">
+                        ${nTomas} ${estaAbierto ? '▲' : '▼'}
+                    </button>
+                </td>
+                <td class="p-2 text-right font-mono text-gray-200">${promedioTo.toFixed(2)}s</td>
+                <td class="p-2 text-center font-mono">
+                    <input type="number" value="${el.ritmo}" onchange="cambiarRitmoElemento(${index}, this.value)" 
+                           class="w-14 bg-[#0b0f19] border border-[#30363d] text-center text-amber-400 rounded py-0.5 text-xs focus:outline-none focus:border-blue-500">
+                </td>
+                <td class="p-2 text-right font-mono text-amber-400 font-bold">${tb}s</td>
+                <td class="p-2 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="limpiarTomasElemento(${index})" class="bg-amber-900/40 hover:bg-amber-900/70 text-amber-300 px-2 py-1 rounded text-xs transition" title="Vaciar Tomas">🧹</button>
+                        <button type="button" onclick="eliminarElemento(${index})" class="bg-red-900/40 hover:bg-red-900/70 text-red-300 px-2 py-1 rounded text-xs transition" title="Eliminar Elemento">❌</button>
+                    </div>
+                </td>
+            `;
+            cuerpo.appendChild(fila);
 
-        // Trigger Camera / File Upload
-        function triggerCamera() {
-            document.getElementById('file-input').click();
-        }
-
-        // Handling Selected File / Photo
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                currentImageData = e.target.result;
+            if (estaAbierto) {
+                let subFila = document.createElement('tr');
+                subFila.className = "bg-[#0b0f19]/90";
                 
-                // Show Image Preview
-                const imgElement = document.getElementById('image-preview');
-                imgElement.src = currentImageData;
-                imgElement.classList.remove('hidden');
-                document.getElementById('btn-retake').classList.remove('hidden');
+                let chipsTomas = el.tomas.map((t, idxT) => `
+                    <div class="inline-flex items-center bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1 gap-1.5">
+                        <span class="text-[10px] text-gray-500 font-mono">#${idxT + 1}:</span>
+                        <input type="number" step="0.01" min="0" value="${t}" 
+                               onchange="editarTomaIndividual(${index}, ${idxT}, this.value)"
+                               class="w-16 bg-[#0b0f19] border border-[#30363d] text-right text-gray-200 font-mono rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-blue-500">
+                        <span class="text-[10px] text-gray-500">s</span>
+                        <button type="button" onclick="borrarTomaIndividual(${index}, ${idxT})" class="text-red-400 hover:text-red-300 text-xs font-bold px-1" title="Eliminar esta toma">✕</button>
+                    </div>
+                `).join('');
 
-                // Perform OCR Scanning with Preprocessing
-                processOCRWithPreprocessing(currentImageData);
-            };
-            reader.readAsDataURL(file);
-        }
-
-        // Image Preprocessing to enhance text contrast for OCR
-        function preprocessImageForOCR(base64Str) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.src = base64Str;
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const maxDim = 1200;
-                    let w = img.width;
-                    let h = img.height;
-
-                    if (w > maxDim || h > maxDim) {
-                        if (w > h) {
-                            h = Math.round((h * maxDim) / w);
-                            w = maxDim;
-                        } else {
-                            w = Math.round((w * maxDim) / h);
-                            h = maxDim;
-                        }
-                    }
-
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-
-                    // High contrast grayscale filter
-                    const imageData = ctx.getImageData(0, 0, w, h);
-                    const data = imageData.data;
-                    for (let i = 0; i < data.length; i += 4) {
-                        const avg = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
-                        // Binarization threshold
-                        const val = avg > 125 ? 255 : 0;
-                        data[i] = val;
-                        data[i + 1] = val;
-                        data[i + 2] = val;
-                    }
-                    ctx.putImageData(imageData, 0, 0);
-                    resolve(canvas.toDataURL('image/jpeg', 0.9));
-                };
-                img.onerror = () => resolve(base64Str);
-            });
-        }
-
-        // OCR Processing using Tesseract.js
-        async function processOCRWithPreprocessing(imageData) {
-            const loadingOverlay = document.getElementById('ocr-loading');
-            const statusText = document.getElementById('ocr-status-text');
-            if (loadingOverlay) loadingOverlay.classList.remove('hidden');
-            if (statusText) statusText.innerText = 'Escaneando foto...';
-
-            try {
-                // Run OCR on the original image first for best accuracy on high-res camera photos
-                Tesseract.recognize(
-                    imageData,
-                    'spa',
-                    {
-                        logger: m => {
-                            if (m.status === 'recognizing text' && statusText) {
-                                statusText.innerText = `Leyendo número... ${Math.round(m.progress * 100)}%`;
-                            }
-                        }
-                    }
-                ).then(({ data: { text } }) => {
-                    console.log("Texto OCR (Original):", text);
-                    const found = extractRemitoNumber(text);
-                    
-                    // If not found on original, try high-contrast image as fallback
-                    if (!found) {
-                        preprocessImageForOCR(imageData).then(processedImg => {
-                            Tesseract.recognize(processedImg, 'spa').then(({ data: { text: text2 } }) => {
-                                if (loadingOverlay) loadingOverlay.classList.add('hidden');
-                                console.log("Texto OCR (Preprocesado):", text2);
-                                extractRemitoNumber(text2);
-                            }).catch(() => {
-                                if (loadingOverlay) loadingOverlay.classList.add('hidden');
-                            });
-                        });
-                    } else {
-                        if (loadingOverlay) loadingOverlay.classList.add('hidden');
-                    }
-                }).catch(async err => {
-                    console.error("OCR Error:", err);
-                    if (loadingOverlay) loadingOverlay.classList.add('hidden');
-                });
-            } catch (e) {
-                console.error("OCR Exception:", e);
-                if (loadingOverlay) loadingOverlay.classList.add('hidden');
-            }
-        }
-
-        // Extraer Patrón de Número de Remito de Texto Reconocido (Súper Robustecido)
-        function extractRemitoNumber(text) {
-            if (!text) return false;
-            
-            const inputRemito = document.getElementById('input-remito');
-            if (!inputRemito) return false;
-
-            // Limpieza básica de saltos de línea y símbolos ruidosos
-            let cleanText = text.toUpperCase().replace(/[\r\n]+/g, ' ');
-
-            // Filtrar CUITs comunes (11 dígitos) para evitar falsos positivos
-            cleanText = cleanText.replace(/\b(20|23|27|30|33|34)[-\s]?\d{8}[-\s]?\d\b/g, '');
-
-            // 1. Coincidencia con palabras clave ("REMITO", "NRO", "N°", "REM", "R/N")
-            const keywordRegex = /(?:REMITO|NRO|NUMERO|N°|REM|R\/N|COMPROBANTE|N|NO)[^\d]*([O0-9]{3,5}[-\s/.]?[O0-9]{4,9})/i;
-            const matchKey = cleanText.match(keywordRegex);
-            if (matchKey && matchKey[1]) {
-                let val = matchKey[1].replace(/O/g, '0').replace(/[\s/.]+/g, '-');
-                inputRemito.value = val;
-                highlightInput(inputRemito);
-                return true;
-            }
-
-            // 2. Formato Estándar Argentina (ej: 0040-005105573, 0001-00012345, 0004 00001234)
-            const standardRegex = /\b[O0-9]{3,5}[-\s/.][O0-9]{4,9}\b/;
-            const matchStandard = cleanText.match(standardRegex);
-            if (matchStandard) {
-                let cleanVal = matchStandard[0].replace(/O/g, '0').replace(/[\s/.]+/g, '-');
-                inputRemito.value = cleanVal;
-                highlightInput(inputRemito);
-                return true;
-            }
-
-            // 3. Dos bloques de números seguidos (ej: 0040 005105573)
-            const twoBlocks = cleanText.match(/\b[O0-9]{3,5}\b\s+\b[O0-9]{4,9}\b/);
-            if (twoBlocks) {
-                let cleanVal = twoBlocks[0].replace(/O/g, '0').replace(/\s+/g, '-');
-                inputRemito.value = cleanVal;
-                highlightInput(inputRemito);
-                return true;
-            }
-
-            // 4. Cadena de dígitos seguidos (ej: 0040005105573 o números de 8 a 13 dígitos)
-            const anyLongDigits = cleanText.match(/\b[O0-9]{8,13}\b/g);
-            if (anyLongDigits && anyLongDigits.length > 0) {
-                let cleanVal = anyLongDigits[0].replace(/O/g, '0');
-                inputRemito.value = cleanVal;
-                highlightInput(inputRemito);
-                return true;
-            }
-
-            // 5. Fallback: extraer todos los números continuos si hay al menos 6 dígitos
-            const fallbackDigits = cleanText.replace(/O/g, '0').replace(/\D/g, '');
-            if (fallbackDigits.length >= 6) {
-                inputRemito.value = fallbackDigits.substring(0, 13);
-                highlightInput(inputRemito);
-                return true;
-            }
-
-            return false;
-        }
-
-        // Destacar casilla en verde cuando se detecta el número
-        function highlightInput(inputElement) {
-            if (!inputElement) return;
-            inputElement.classList.add('ring-4', 'ring-emerald-400', 'border-emerald-500', 'bg-emerald-50');
-            setTimeout(() => {
-                inputElement.classList.remove('ring-4', 'ring-emerald-400', 'border-emerald-500', 'bg-emerald-50');
-            }, 2500);
-        }
-
-        // Resets the capture preview
-        function resetCapture() {
-            currentImageData = null;
-            const imgPreview = document.getElementById('image-preview');
-            const btnRetake = document.getElementById('btn-retake');
-            const fileInput = document.getElementById('file-input');
-            
-            if (imgPreview) imgPreview.classList.add('hidden');
-            if (btnRetake) btnRetake.classList.add('hidden');
-            if (fileInput) fileInput.value = '';
-        }
-
-        // Save Record Function (Ingreso / Egreso)
-        async function saveRecord(tipo) {
-            const inputRemito = document.getElementById('input-remito');
-            const remitoNum = inputRemito ? inputRemito.value.trim() : '';
-
-            if (!remitoNum) {
-                alert("Por favor ingresa o escanea un Número de Remito.");
-                if (inputRemito) inputRemito.focus();
-                return;
-            }
-
-            const inputId = document.getElementById('input-id');
-            const inputFecha = document.getElementById('input-fecha');
-            const inputHora = document.getElementById('input-hora');
-            const inputObs = document.getElementById('input-obs');
-            const inputProveedor = document.getElementById('input-proveedor');
-            const inputTelefono = document.getElementById('input-telefono');
-
-            const newRecord = {
-                id: inputId ? inputId.value : ('REC-' + String(idCounter).padStart(4, '0')),
-                remito: remitoNum,
-                tipo: tipo,
-                fecha: inputFecha ? inputFecha.value : new Date().toLocaleDateString('es-AR'),
-                hora: inputHora ? inputHora.value : new Date().toLocaleTimeString('es-AR'),
-                proveedor: inputProveedor ? inputProveedor.value.trim() : '-',
-                telefono: inputTelefono ? inputTelefono.value.trim() : '-',
-                observaciones: inputObs ? inputObs.value.trim() : '-',
-                image: currentImageData || null
-            };
-
-            // Increment local ID counter
-            idCounter++;
-            localStorage.setItem('remito_id_counter', idCounter.toString());
-
-            // Save to LocalStorage
-            records.unshift(newRecord);
-            localStorage.setItem('remito_records', JSON.stringify(records));
-
-            // Refresh local UI
-            renderRecords();
-            updateStats();
-            generateNextId();
-
-            // Clear inputs
-            if (inputRemito) inputRemito.value = '';
-            if (inputObs) inputObs.value = '';
-            if (inputProveedor) inputProveedor.value = '';
-            if (inputTelefono) inputTelefono.value = '';
-            resetCapture();
-
-            // Send to Google Sheets if connected
-            if (googleSheetsUrl) {
-                sendToGoogleSheets(newRecord);
-            }
-        }
-
-        // Send payload to Google Apps Script
-        async function sendToGoogleSheets(recordData) {
-            try {
-                let compressedImage = null;
-                if (recordData.image) {
-                    compressedImage = await compressImageForSheets(recordData.image, 800, 0.6);
-                }
-
-                const payload = {
-                    id: recordData.id,
-                    remito: recordData.remito,
-                    tipo: recordData.tipo,
-                    fecha: recordData.fecha,
-                    hora: recordData.hora,
-                    proveedor: recordData.proveedor,
-                    telefono: recordData.telefono,
-                    observaciones: recordData.observaciones,
-                    image: compressedImage || ''
-                };
-
-                await fetch(googleSheetsUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-            } catch (err) {
-                console.error("Error al enviar a Google Sheets:", err);
-            }
-        }
-
-        // Render records table
-        function renderRecords(recordsToRender = records) {
-            const tbody = document.getElementById('records-tbody');
-            const emptyState = document.getElementById('empty-state');
-            const countBadge = document.getElementById('record-count');
-
-            if (countBadge) countBadge.innerText = recordsToRender.length;
-
-            if (!tbody) return;
-
-            tbody.innerHTML = '';
-
-            if (recordsToRender.length === 0) {
-                if (emptyState) emptyState.classList.remove('hidden');
-                return;
-            }
-
-            if (emptyState) emptyState.classList.add('hidden');
-
-            recordsToRender.forEach((rec) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/80 transition border-b border-slate-100';
-
-                const isIngreso = rec.tipo === 'Ingreso';
-                const badgeClass = isIngreso 
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200' 
-                    : 'bg-rose-100 text-rose-800 border-rose-200';
-
-                const imgHtml = rec.image 
-                    ? `<img src="${rec.image}" onclick="openModal('${rec.image}', '${rec.remito}')" class="w-10 h-10 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-80 shadow-sm" />` 
-                    : `<div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400"><i class="ph ph-image-broken text-lg"></i></div>`;
-
-                tr.innerHTML = `
-                    <td class="p-3">${imgHtml}</td>
-                    <td class="p-3 font-mono font-bold text-slate-900">${rec.id}</td>
-                    <td class="p-3 font-mono font-bold text-slate-800">${rec.remito}</td>
-                    <td class="p-3">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
-                            ${rec.tipo}
-                        </span>
-                    </td>
-                    <td class="p-3 text-slate-500">${rec.fecha} <span class="text-slate-400 text-[10px]">${rec.hora}</span></td>
-                    <td class="p-3">
-                        <div class="font-semibold text-slate-800">${rec.proveedor || '-'}</div>
-                        <div class="text-[10px] text-slate-400">${rec.telefono || '-'}</div>
-                    </td>
-                    <td class="p-3 text-slate-600 max-w-xs truncate">${rec.observaciones || '-'}</td>
-                    <td class="p-3 text-right">
-                        <button onclick="deleteRecord('${rec.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition">
-                            <i class="ph ph-trash text-base"></i>
-                        </button>
+                subFila.innerHTML = `
+                    <td colspan="7" class="p-3 border-t border-[#30363d]">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold text-blue-400">Tomas de "${index + 1}. ${el.nombre}":</span>
+                            <button type="button" onclick="agregarTomaManual(${index})" class="bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 text-[11px] font-semibold px-2.5 py-1 rounded transition">
+                                + Agregar Toma Manual
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            ${el.tomas.length > 0 ? chipsTomas : '<span class="text-[11px] text-gray-500 italic">Sin tomas cargadas. Usa "+ Agregar Toma Manual" o el cronómetro.</span>'}
+                        </div>
                     </td>
                 `;
+                cuerpo.appendChild(subFila);
+            }
+        });
+    }
 
-                tbody.appendChild(tr);
-            });
+    function cambiarNombreElemento(index, nuevoNombre) {
+        let limpio = nuevoNombre.trim();
+        if (!limpio) {
+            renderizarTablaElementos();
+            return;
         }
+        elementosEstudio[index].nombre = limpio;
+        actualizarSelectElementos();
+        if (filaTomasAbierta === index) renderizarTablaElementos();
+    }
 
-        // Delete a record by ID
-        function deleteRecord(id) {
-            if (confirm(`¿Estás seguro de eliminar el registro ${id}?`)) {
-                records = records.filter(r => r.id !== id);
-                localStorage.setItem('remito_records', JSON.stringify(records));
-                renderRecords();
-                updateStats();
+    function cambiarTipoElemento(index, nuevoTipo) {
+        elementosEstudio[index].tipo = nuevoTipo;
+        actualizarSelectElementos();
+    }
+
+    function toggleDetalleTomas(index) {
+        filaTomasAbierta = (filaTomasAbierta === index) ? -1 : index;
+        renderizarTablaElementos();
+    }
+
+    function editarTomaIndividual(indexEl, indexToma, nuevoValor) {
+        let val = parseFloat(nuevoValor);
+        if (!isNaN(val) && val > 0) {
+            elementosEstudio[indexEl].tomas[indexToma] = parseFloat(val.toFixed(2));
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function borrarTomaIndividual(indexEl, indexToma) {
+        elementosEstudio[indexEl].tomas.splice(indexToma, 1);
+        actualizarContadorGlobalTomas();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function agregarTomaManual(indexEl) {
+        let entrada = prompt("Ingrese el tiempo observado en segundos (ej. 12.45):");
+        if (entrada === null) return;
+        let val = parseFloat(entrada.replace(',', '.'));
+        if (!isNaN(val) && val > 0) {
+            elementosEstudio[indexEl].tomas.push(parseFloat(val.toFixed(2)));
+            actualizarContadorGlobalTomas();
+            renderizarTablaElementos();
+            recalcularTotales();
+        } else {
+            alert("Ingrese un número válido mayor a 0.");
+        }
+    }
+
+    function actualizarContadorGlobalTomas() {
+        contadorTomasTotales = elementosEstudio.reduce((acc, el) => acc + el.tomas.length, 0);
+        let elTxt = document.getElementById('txt-tomas');
+        if (elTxt) elTxt.innerText = "Tomas: " + contadorTomasTotales;
+    }
+
+    function eliminarElemento(index) {
+        if (elementosEstudio.length <= 1) {
+            alert("Debe haber al menos un elemento en el estudio.");
+            return;
+        }
+        if (confirm(`¿Eliminar "${index + 1}. ${elementosEstudio[index].nombre}" de la lista?`)) {
+            if (filaTomasAbierta === index) filaTomasAbierta = -1;
+            else if (filaTomasAbierta > index) filaTomasAbierta--;
+
+            elementosEstudio.splice(index, 1);
+            actualizarContadorGlobalTomas();
+            actualizarSelectElementos();
+            actualizarSeleccionActiva();
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function cambiarRitmoElemento(index, nuevoRitmo) {
+        elementosEstudio[index].ritmo = parseFloat(nuevoRitmo) || 100;
+        actualizarSeleccionActiva();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function limpiarTomasElemento(index) {
+        if(confirm(`¿Vaciar todas las tomas de "${index + 1}. ${elementosEstudio[index].nombre}"?`)) {
+            elementosEstudio[index].tomas = [];
+            actualizarContadorGlobalTomas();
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function abrirModalNuevoElemento() {
+        let nombre = prompt("Ingrese el nombre del nuevo elemento:");
+        if (!nombre || !nombre.trim()) return;
+        let tipo = prompt("Tipo (Manual / Máquina / Interno):", "Manual");
+        
+        elementosEstudio.push({
+            id: elementosEstudio.length + 1,
+            nombre: nombre.trim(),
+            tipo: tipo ? tipo.trim() : "Manual",
+            tomas: [],
+            ritmo: 100
+        });
+
+        actualizarSelectElementos();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function recalcularTotales() {
+        let sumaPromediosTo = 0;
+        elementosEstudio.forEach(el => {
+            sumaPromediosTo += calcularPromedio(el.tomas);
+        });
+
+        if(!estaCorriendoCiclo && cicloAcumuladoPausa === 0) {
+            document.getElementById('txt-ciclo-total').innerText = sumaPromediosTo.toFixed(2);
+        }
+        document.getElementById('txt-suma-to').innerText = sumaPromediosTo.toFixed(2) + " s";
+
+        let taktEl = document.getElementById('input-takt');
+        let taktInput = taktEl ? taktEl.value.replace('s', '').trim() : "48.04";
+        let taktVal = parseFloat(taktInput) || 48.04;
+        let diferencia = taktVal - sumaPromediosTo;
+        let porcentajeMedido = taktVal > 0 ? ((sumaPromediosTo / taktVal) * 100).toFixed(1) : 0;
+
+        let textoRemanente = diferencia >= 0 
+            ? `+${diferencia.toFixed(2)} s lib. (${porcentajeMedido}% medido)` 
+            : `${diferencia.toFixed(2)} s sobre Takt`;
+        
+        document.getElementById('txt-remanente').innerText = textoRemanente;
+    }
+
+    function toggleCronometroCiclo() {
+        const btn = document.getElementById('b-ciclo-start');
+        if (!estaCorriendoCiclo) {
+            estaCorriendoCiclo = true;
+            btn.innerText = "⏸ Pausar";
+            btn.className = "bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+            
+            cicloInicio = Date.now() - cicloAcumuladoPausa;
+            cicloInterval = setInterval(() => {
+                let transcurrido = Date.now() - cicloInicio;
+                document.getElementById('txt-ciclo-total').innerText = (transcurrido / 1000).toFixed(2);
+            }, 10);
+
+            if (!estaCorriendo) {
+                toggleCronometro();
+            }
+        } else {
+            estaCorriendoCiclo = false;
+            clearInterval(cicloInterval);
+            cicloAcumuladoPausa = Date.now() - cicloInicio;
+            btn.innerText = "▶ Reanudar";
+            btn.className = "bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+
+            if (estaCorriendo) {
+                pausarCronometro();
             }
         }
+    }
 
-        // Update Stats Counters
-        function updateStats() {
-            const totalEl = document.getElementById('stat-total');
-            const ingresosEl = document.getElementById('stat-ingresos');
-            const egresosEl = document.getElementById('stat-egresos');
-            const todayEl = document.getElementById('stat-today');
+    function resetCronometroCiclo() {
+        estaCorriendoCiclo = false;
+        clearInterval(cicloInterval);
+        cicloAcumuladoPausa = 0;
+        cicloInicio = 0;
+        const btn = document.getElementById('b-ciclo-start');
+        btn.innerText = "▶ Iniciar";
+        btn.className = "bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+        recalcularTotales();
+    }
 
-            const todayStr = new Date().toLocaleDateString('es-AR');
-
-            const total = records.length;
-            const ingresos = records.filter(r => r.tipo === 'Ingreso').length;
-            const egresos = records.filter(r => r.tipo === 'Egreso').length;
-            const todayCount = records.filter(r => r.fecha === todayStr).length;
-
-            if (totalEl) totalEl.innerText = total;
-            if (ingresosEl) ingresosEl.innerText = ingresos;
-            if (egresosEl) egresosEl.innerText = egresos;
-            if (todayEl) todayEl.innerText = todayCount;
+    function actualizarRitmo(val) {
+        document.getElementById('ritmo-val').innerText = val + ' %';
+        let indexSel = document.getElementById('select-elemento').value;
+        if(elementosEstudio[indexSel]) {
+            elementosEstudio[indexSel].ritmo = parseInt(val);
+            renderizarTablaElementos();
+            recalcularTotales();
         }
+    }
 
-        // Search and Filter Function
-        function filterRecords() {
-            const searchInput = document.getElementById('search-input');
-            const filterType = document.getElementById('filter-type');
+    function actualizarSeleccionActiva() {
+        let indexSel = document.getElementById('select-elemento').value;
+        if(elementosEstudio[indexSel]) {
+            document.getElementById('range-ritmo').value = elementosEstudio[indexSel].ritmo;
+            document.getElementById('ritmo-val').innerText = elementosEstudio[indexSel].ritmo + ' %';
+        }
+    }
 
-            const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-            const selectedType = filterType ? filterType.value : 'ALL';
+    function toggleCronometro() {
+        const btn = document.getElementById('b-start');
+        if (!estaCorriendo) {
+            estaCorriendo = true;
+            btn.innerText = "⏸ Pausar";
+            btn.className = "flex-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition";
+            
+            tiempoInicioElemento = Date.now() - acumuladoPausaElemento;
+            timerInterval = setInterval(() => {
+                let transcurridoElemento = Date.now() - tiempoInicioElemento;
+                document.getElementById('display-cronometro').innerText = formatearTiempo(transcurridoElemento);
+                
+                let acumuladoVisual = tiempoAcumuladoGeneralMs + transcurridoElemento;
+                document.getElementById('txt-acumulado').innerText = formatearTiempo(acumuladoVisual);
+            }, 10);
+        } else {
+            pausarCronometro();
+        }
+    }
 
-            const filtered = records.filter(r => {
-                const matchesType = (selectedType === 'ALL') || (r.tipo === selectedType);
-                const matchesSearch = !query || 
-                    r.id.toLowerCase().includes(query) ||
-                    r.remito.toLowerCase().includes(query) ||
-                    (r.proveedor && r.proveedor.toLowerCase().includes(query)) ||
-                    (r.observaciones && r.observaciones.toLowerCase().includes(query));
+    function pausarCronometro() {
+        if (!estaCorriendo) return;
+        estaCorriendo = false;
+        clearInterval(timerInterval);
+        acumuladoPausaElemento = Date.now() - tiempoInicioElemento;
+        const btn = document.getElementById('b-start');
+        btn.innerText = "▶ Reanudar";
+        btn.className = "flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition";
+    }
 
-                return matchesType && matchesSearch;
+    function resetCronometro() {
+        if(confirm("¿Desea reiniciar el cronómetro y borrar todas las tomas de los elementos?")) {
+            pausarCronometro();
+            acumuladoPausaElemento = 0;
+            tiempoInicioElemento = 0;
+            tiempoAcumuladoGeneralMs = 0;
+            contadorTomasTotales = 0;
+            
+            document.getElementById('display-cronometro').innerText = "00:00.00";
+            document.getElementById('txt-acumulado').innerText = "00:00.00";
+            document.getElementById('txt-lap').innerText = "00:00.00";
+            document.getElementById('txt-tomas').innerText = "Tomas: 0";
+            
+            const btn = document.getElementById('b-start');
+            btn.innerText = "▶ Iniciar / Parar";
+
+            elementosEstudio.forEach(el => {
+                el.tomas = [];
             });
 
-            renderRecords(filtered);
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function registrarLap() {
+        let ahora = Date.now();
+        if (!estaCorriendo) return;
+        let tiempoObservadoMs = ahora - tiempoInicioElemento;
+        if (tiempoObservadoMs < 50) return;
+
+        let tiempoSeg = parseFloat((tiempoObservadoMs / 1000).toFixed(2));
+        contadorTomasTotales++;
+        tiempoAcumuladoGeneralMs += tiempoObservadoMs;
+
+        let selectEl = document.getElementById('select-elemento');
+        let indexSel = parseInt(selectEl.value);
+        if(!isNaN(indexSel) && elementosEstudio[indexSel]) {
+            elementosEstudio[indexSel].tomas.push(tiempoSeg);
+            renderizarTablaElementos();
+            recalcularTotales();
+            
+            let siguienteIndex = (indexSel + 1) % elementosEstudio.length;
+            selectEl.value = siguienteIndex;
+            actualizarSeleccionActiva();
         }
 
-        // Image Modal controls
-        function openModal(imgUrl, caption) {
-            const modal = document.getElementById('image-modal');
-            const modalImg = document.getElementById('modal-img');
-            const modalCap = document.getElementById('modal-caption');
+        document.getElementById('txt-lap').innerText = formatearTiempo(tiempoObservadoMs);
+        document.getElementById('txt-acumulado').innerText = formatearTiempo(tiempoAcumuladoGeneralMs);
+        document.getElementById('txt-tomas').innerText = "Tomas: " + contadorTomasTotales;
 
-            if (modalImg) modalImg.src = imgUrl;
-            if (modalCap) modalCap.innerText = 'Remito N°: ' + caption;
-            if (modal) modal.classList.remove('hidden');
-        }
+        tiempoInicioElemento = Date.now();
+        document.getElementById('display-cronometro').innerText = "00:00.00";
+    }
 
-        function closeModal() {
-            const modal = document.getElementById('image-modal');
-            if (modal) modal.classList.add('hidden');
-        }
+    function formatearTiempo(ms) {
+        let min = Math.floor(ms / 60000);
+        let seg = Math.floor((ms % 60000) / 1000);
+        let cent = Math.floor((ms % 1000) / 10);
+        return (min < 10 ? "0" : "") + min + ":" + 
+               (seg < 10 ? "0" : "") + seg + "." + 
+               (cent < 10 ? "0" : "") + cent;
+    }
 
-        function openSheetsConfigModal() {
-            const modal = document.getElementById('sheets-modal');
-            if (modal) modal.classList.remove('hidden');
-        }
+    function enviarAGoogleSheets() {
+        const urlGoogleScript = "https://script.google.com/macros/s/AKfycbyfGLHl4yMe4zGbstosCyJAMwBIUuWBseR_egpoNOqKqx4fme7rh_drkNAEt1cD4y-Uig/exec";
+        let cicloTotalVal = document.getElementById('txt-ciclo-total').innerText.replace('s', '').trim();
+        
+        let elementosParaEnviar = elementosEstudio.map((el, idx) => {
+            return {
+                nombre: `${idx + 1}. ${el.nombre}`,
+                tipo: el.tipo,
+                tomas: el.tomas,
+                ritmo: el.ritmo
+            };
+        });
 
-        function closeSheetsConfigModal() {
-            const modal = document.getElementById('sheets-modal');
-            if (modal) modal.classList.add('hidden');
-        }
+        let datosEstudio = {
+            estudio: document.getElementById('input-estudio').value,
+            operario: document.getElementById('input-operario').value,
+            taktTime: document.getElementById('input-takt').value,
+            insertos: parseInt(document.getElementById('input-insertos').value) || 0,
+            izaje: parseInt(document.getElementById('input-izaje').value) || 0,
+            cicloTotalOperacion: cicloTotalVal,
+            elementos: elementosParaEnviar
+        };
 
-        function openGitHubGuideModal() {
-            const modal = document.getElementById('github-modal');
-            if (modal) modal.classList.remove('hidden');
-        }
+        let btnOriginal = document.querySelector('button[onclick="enviarAGoogleSheets()"]');
+        let textoAntiguo = btnOriginal.innerHTML;
+        btnOriginal.innerHTML = "<span>⏳</span><span>Enviando...</span>";
+        btnOriginal.disabled = true;
 
-        function closeGitHubGuideModal() {
-            const modal = document.getElementById('github-modal');
-            if (modal) modal.classList.add('hidden');
-        }
+        fetch(urlGoogleScript, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(datosEstudio)
+        })
+        .then(() => {
+            alert("¡Estudio enviado a Google Sheets con éxito!");
+            btnOriginal.innerHTML = textoAntiguo;
+            btnOriginal.disabled = false;
+        })
+        .catch(error => {
+            console.error("Error:", error);
+            alert("Hubo un error al enviar los datos.");
+            btnOriginal.innerHTML = textoAntiguo;
+            btnOriginal.disabled = false;
+        });
+    }
 
-        // Export data to CSV
-        function exportToCSV() {
-            if (records.length === 0) {
-                alert("No hay registros para exportar.");
-                return;
-            }
+    function exportarJSON() {
+        let elementosParaExportar = elementosEstudio.map((el, idx) => {
+            return {
+                nombre: `${idx + 1}. ${el.nombre}`,
+                tipo: el.tipo,
+                tomas: el.tomas,
+                ritmo: el.ritmo
+            };
+        });
 
-            let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "ID Interno,Nº Remito,Tipo,Fecha,Hora,Proveedor,Telefono,Observaciones\n";
-
-            records.forEach(r => {
-                const row = [
-                    `"${r.id}"`,
-                    `"${r.remito}"`,
-                    `"${r.tipo}"`,
-                    `"${r.fecha}"`,
-                    `"${r.hora}"`,
-                    `"${r.proveedor || '-'}"`,
-                    `"${r.telefono || '-'}"`,
-                    `"${r.observaciones || '-'}"`
-                ].join(",");
-                csvContent += row + "\n";
-            });
-
-            const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `remitos_export_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-    </script>
-</body>
-</html>
+        let datosEstudio = {
+            estudio: document.getElementById('input-estudio').value,
+            operario: document.getElementById('input-operario').value,
+            taktTime: document.getElementById('input-takt').value,
+            insertos: parseInt(document.getElementById('input-insertos').value) || 0,
+            izaje: parseInt(document.getElementById('input-izaje').value) || 0,
+            cicloTotalOperacion: document.getElementById('txt-ciclo-total').innerText,
+            elementos: elementosParaExportar
+        };
+        let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(datosEstudio, null, 2));
+        let a = document.createElement('a');
+        a.href = dataStr;
+        a.download = "IE_Pro_Respaldo_Estudio.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+</script>
