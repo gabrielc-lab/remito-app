@@ -116,7 +116,7 @@
                         <h2 class="text-sm font-bold text-gray-200 flex items-center space-x-1.5">
                             <span>📋</span><span>Desglose de Elementos</span>
                         </h2>
-                        <p class="text-[11px] text-gray-400">Toca cualquier nombre, tipo o toma para editar directamente</p>
+                        <p class="text-[11px] text-gray-400">Usa ▲ / ▼ para reordenar o toca cualquier nombre, tipo o toma para editar</p>
                     </div>
                     <div class="flex gap-2 w-full sm:w-auto">
                         <button type="button" onclick="toggleCronometroCiclo()" class="bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition flex items-center space-x-1">
@@ -156,11 +156,12 @@
                     </div>
                 </div>
 
-                <!-- Tabla de Elementos con Edición Directa -->
+                <!-- Tabla de Elementos con Reordenamiento y Edición Directa -->
                 <div class="overflow-x-auto border border-[#30363d] rounded-xl max-h-[420px]">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-[#0b0f19] text-[10px] text-gray-400 border-b border-[#30363d] sticky top-0 z-10">
+                                <th class="p-2.5 font-semibold text-center">ORDEN</th>
                                 <th class="p-2.5 font-semibold"># / ELEMENTO (EDITABLE)</th>
                                 <th class="p-2.5 font-semibold text-center">TIPO</th>
                                 <th class="p-2.5 font-semibold text-center">N (TOMAS)</th>
@@ -244,4 +245,572 @@
     function configurarPWAEnLinea() {
         if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
 
-        const svgLogo = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx
+        const svgLogo = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230b0f19'/><circle cx='96' cy='102' r='56' fill='none' stroke='%23f59e0b' stroke-width='11'/><line x1='96' y1='102' x2='126' y2='72' stroke='%233b82f6' stroke-width='11' stroke-linecap='round'/><circle cx='96' cy='102' r='8' fill='%23f59e0b'/><rect x='78' y='18' width='36' height='14' rx='6' fill='%23f59e0b'/></svg>`;
+        const iconUrl = "data:image/svg+xml," + encodeURIComponent(svgLogo);
+
+        const manifestData = {
+            name: "IE-Pro Métodos y Tiempos",
+            short_name: "IE-Pro",
+            start_url: "https://gabriel-cast.github.io/met-tiem/index.html",
+            scope: "https://gabriel-cast.github.io/met-tiem/",
+            display: "standalone",
+            background_color: "#0b0f19",
+            theme_color: "#0b0f19",
+            icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any" }]
+        };
+
+        const blobManifest = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
+        const manifestURL = URL.createObjectURL(blobManifest);
+        const linkManifest = document.createElement("link");
+        linkManifest.rel = "manifest";
+        linkManifest.href = manifestURL;
+        document.head.appendChild(linkManifest);
+
+        if ("serviceWorker" in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'ie-pro-cache-v3';
+                self.addEventListener('install', (e) => {
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', (e) => {
+                    e.waitUntil(
+                        caches.keys().then((keys) => Promise.all(
+                            keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+                        )).then(() => self.clients.claim())
+                    );
+                });
+                self.addEventListener('fetch', (e) => {
+                    if (e.request.method !== 'GET') return;
+                    e.respondWith(
+                        fetch(e.request).then((res) => {
+                            const copia = res.clone();
+                            caches.open(CACHE_NAME).then((c) => c.put(e.request, copia));
+                            return res;
+                        }).catch(() => caches.match(e.request))
+                    );
+                });
+            `;
+            const blobSW = new Blob([swCode], { type: "application/javascript" });
+            const swURL = URL.createObjectURL(blobSW);
+            navigator.serviceWorker.register(swURL, { scope: "./" }).catch(() => {});
+        }
+    }
+
+    window.onload = function() {
+        configurarPWAEnLinea();
+        actualizarSelectElementos();
+        renderizarTablaElementos();
+        recalcularTotales();
+    };
+
+    function moverElemento(index, direccion) {
+        const nuevoIndex = index + direccion;
+        if (nuevoIndex < 0 || nuevoIndex >= elementosEstudio.length) return;
+
+        const temp = elementosEstudio[index];
+        elementosEstudio[index] = elementosEstudio[nuevoIndex];
+        elementosEstudio[nuevoIndex] = temp;
+
+        if (filaTomasAbierta === index) {
+            filaTomasAbierta = nuevoIndex;
+        } else if (filaTomasAbierta === nuevoIndex) {
+            filaTomasAbierta = index;
+        }
+
+        const select = document.getElementById('select-elemento');
+        const selActual = select ? parseInt(select.value, 10) : 0;
+
+        actualizarSelectElementos();
+
+        if (select) {
+            if (selActual === index) select.value = nuevoIndex;
+            else if (selActual === nuevoIndex) select.value = index;
+        }
+
+        actualizarSeleccionActiva();
+        renderizarTablaElementos();
+    }
+
+    function actualizarSelectElementos() {
+        let select = document.getElementById('select-elemento');
+        if(!select) return;
+        let valorActual = select.value;
+        select.innerHTML = "";
+        elementosEstudio.forEach((el, index) => {
+            let opt = document.createElement('option');
+            opt.value = index;
+            opt.text = `${index + 1}. ${el.nombre} (${el.tipo})`;
+            select.appendChild(opt);
+        });
+        if (valorActual !== "" && valorActual < select.options.length) {
+            select.value = valorActual;
+        } else if (select.options.length > 0) {
+            select.value = 0;
+        }
+    }
+
+    function calcularPromedio(arrayTomas) {
+        if (!arrayTomas || arrayTomas.length === 0) return 0;
+        let suma = arrayTomas.reduce((a, b) => a + b, 0);
+        return suma / arrayTomas.length;
+    }
+
+    function renderizarTablaElementos() {
+        let cuerpo = document.getElementById('cuerpo-tabla-elementos');
+        if(!cuerpo) return;
+        cuerpo.innerHTML = "";
+
+        elementosEstudio.forEach((el, index) => {
+            let promedioTo = calcularPromedio(el.tomas);
+            let tb = ((promedioTo * el.ritmo) / 100).toFixed(2);
+            let nTomas = el.tomas.length;
+            let estaAbierto = (filaTomasAbierta === index);
+            let esPrimero = index === 0;
+            let esUltimo = index === elementosEstudio.length - 1;
+
+            let fila = document.createElement('tr');
+            fila.className = "hover:bg-[#1f242c] transition";
+            fila.innerHTML = `
+                <td class="p-2 text-center">
+                    <div class="inline-flex flex-col items-center gap-0.5">
+                        <button type="button" onclick="moverElemento(${index}, -1)" ${esPrimero ? 'disabled' : ''}
+                                class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${esPrimero ? 'bg-[#0b0f19]/40 text-gray-600 border-[#30363d]/40 cursor-not-allowed' : 'bg-[#21262d] hover:bg-blue-600 text-gray-200 hover:text-white border-[#30363d] cursor-pointer'}"
+                                title="Subir elemento">▲</button>
+                        <button type="button" onclick="moverElemento(${index}, 1)" ${esUltimo ? 'disabled' : ''}
+                                class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${esUltimo ? 'bg-[#0b0f19]/40 text-gray-600 border-[#30363d]/40 cursor-not-allowed' : 'bg-[#21262d] hover:bg-blue-600 text-gray-200 hover:text-white border-[#30363d] cursor-pointer'}"
+                                title="Bajar elemento">▼</button>
+                    </div>
+                </td>
+                <td class="p-2 font-medium text-gray-200">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-gray-500 font-mono text-[11px]">${index + 1}.</span>
+                        <input type="text" value="${el.nombre.replace(/"/g, '&quot;')}" 
+                               onchange="cambiarNombreElemento(${index}, this.value)"
+                               class="w-full min-w-[140px] bg-[#0b0f19]/70 focus:bg-[#0b0f19] border border-[#30363d]/70 focus:border-blue-500 rounded px-2 py-1 text-gray-200 text-xs focus:outline-none">
+                    </div>
+                </td>
+                <td class="p-2 text-center">
+                    <select onchange="cambiarTipoElemento(${index}, this.value)" 
+                            class="bg-[#21262d] text-gray-300 text-[10px] px-1.5 py-1 rounded border border-[#30363d] focus:outline-none focus:border-blue-500 cursor-pointer">
+                        <option value="Manual" ${el.tipo === 'Manual' ? 'selected' : ''}>Manual</option>
+                        <option value="Máquina" ${el.tipo === 'Máquina' ? 'selected' : ''}>Máquina</option>
+                        <option value="Interno" ${el.tipo === 'Interno' ? 'selected' : ''}>Interno</option>
+                    </select>
+                </td>
+                <td class="p-2 text-center font-mono">
+                    <button type="button" onclick="toggleDetalleTomas(${index})" 
+                            class="px-2 py-0.5 rounded border text-xs font-bold transition ${estaAbierto ? 'bg-blue-600 text-white border-blue-500' : 'bg-[#21262d] hover:bg-[#30363d] text-blue-400 border-[#30363d]'}"
+                            title="Toca para ver o editar tomas individuales">
+                        ${nTomas} ${estaAbierto ? '▲' : '▼'}
+                    </button>
+                </td>
+                <td class="p-2 text-right font-mono text-gray-200">${promedioTo.toFixed(2)}s</td>
+                <td class="p-2 text-center font-mono">
+                    <input type="number" value="${el.ritmo}" onchange="cambiarRitmoElemento(${index}, this.value)" 
+                           class="w-14 bg-[#0b0f19] border border-[#30363d] text-center text-amber-400 rounded py-0.5 text-xs focus:outline-none focus:border-blue-500">
+                </td>
+                <td class="p-2 text-right font-mono text-amber-400 font-bold">${tb}s</td>
+                <td class="p-2 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="limpiarTomasElemento(${index})" class="bg-amber-900/40 hover:bg-amber-900/70 text-amber-300 px-2 py-1 rounded text-xs transition" title="Vaciar Tomas">🧹</button>
+                        <button type="button" onclick="eliminarElemento(${index})" class="bg-red-900/40 hover:bg-red-900/70 text-red-300 px-2 py-1 rounded text-xs transition" title="Eliminar Elemento">❌</button>
+                    </div>
+                </td>
+            `;
+            cuerpo.appendChild(fila);
+
+            if (estaAbierto) {
+                let subFila = document.createElement('tr');
+                subFila.className = "bg-[#0b0f19]/90";
+                
+                let chipsTomas = el.tomas.map((t, idxT) => `
+                    <div class="inline-flex items-center bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1 gap-1.5">
+                        <span class="text-[10px] text-gray-500 font-mono">#${idxT + 1}:</span>
+                        <input type="number" step="0.01" min="0" value="${t}" 
+                               onchange="editarTomaIndividual(${index}, ${idxT}, this.value)"
+                               class="w-16 bg-[#0b0f19] border border-[#30363d] text-right text-gray-200 font-mono rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-blue-500">
+                        <span class="text-[10px] text-gray-500">s</span>
+                        <button type="button" onclick="borrarTomaIndividual(${index}, ${idxT})" class="text-red-400 hover:text-red-300 text-xs font-bold px-1" title="Eliminar esta toma">✕</button>
+                    </div>
+                `).join('');
+
+                subFila.innerHTML = `
+                    <td colspan="8" class="p-3 border-t border-[#30363d]">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold text-blue-400">Tomas de "${index + 1}. ${el.nombre}":</span>
+                            <button type="button" onclick="agregarTomaManual(${index})" class="bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 text-[11px] font-semibold px-2.5 py-1 rounded transition">
+                                + Agregar Toma Manual
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            ${el.tomas.length > 0 ? chipsTomas : '<span class="text-[11px] text-gray-500 italic">Sin tomas cargadas. Usa "+ Agregar Toma Manual" o el cronómetro.</span>'}
+                        </div>
+                    </td>
+                `;
+                cuerpo.appendChild(subFila);
+            }
+        });
+    }
+
+    function cambiarNombreElemento(index, nuevoNombre) {
+        let limpio = nuevoNombre.trim();
+        if (!limpio) {
+            renderizarTablaElementos();
+            return;
+        }
+        elementosEstudio[index].nombre = limpio;
+        actualizarSelectElementos();
+        if (filaTomasAbierta === index) renderizarTablaElementos();
+    }
+
+    function cambiarTipoElemento(index, nuevoTipo) {
+        elementosEstudio[index].tipo = nuevoTipo;
+        actualizarSelectElementos();
+    }
+
+    function toggleDetalleTomas(index) {
+        filaTomasAbierta = (filaTomasAbierta === index) ? -1 : index;
+        renderizarTablaElementos();
+    }
+
+    function editarTomaIndividual(indexEl, indexToma, nuevoValor) {
+        let val = parseFloat(nuevoValor);
+        if (!isNaN(val) && val > 0) {
+            elementosEstudio[indexEl].tomas[indexToma] = parseFloat(val.toFixed(2));
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function borrarTomaIndividual(indexEl, indexToma) {
+        elementosEstudio[indexEl].tomas.splice(indexToma, 1);
+        actualizarContadorGlobalTomas();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function agregarTomaManual(indexEl) {
+        let entrada = prompt("Ingrese el tiempo observado en segundos (ej. 12.45):");
+        if (entrada === null) return;
+        let val = parseFloat(entrada.replace(',', '.'));
+        if (!isNaN(val) && val > 0) {
+            elementosEstudio[indexEl].tomas.push(parseFloat(val.toFixed(2)));
+            actualizarContadorGlobalTomas();
+            renderizarTablaElementos();
+            recalcularTotales();
+        } else {
+            alert("Ingrese un número válido mayor a 0.");
+        }
+    }
+
+    function actualizarContadorGlobalTomas() {
+        contadorTomasTotales = elementosEstudio.reduce((acc, el) => acc + el.tomas.length, 0);
+        let elTxt = document.getElementById('txt-tomas');
+        if (elTxt) elTxt.innerText = "Tomas: " + contadorTomasTotales;
+    }
+
+    function eliminarElemento(index) {
+        if (elementosEstudio.length <= 1) {
+            alert("Debe haber al menos un elemento en el estudio.");
+            return;
+        }
+        if (confirm(`¿Eliminar "${index + 1}. ${elementosEstudio[index].nombre}" de la lista?`)) {
+            if (filaTomasAbierta === index) filaTomasAbierta = -1;
+            else if (filaTomasAbierta > index) filaTomasAbierta--;
+
+            elementosEstudio.splice(index, 1);
+            actualizarContadorGlobalTomas();
+            actualizarSelectElementos();
+            actualizarSeleccionActiva();
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function cambiarRitmoElemento(index, nuevoRitmo) {
+        elementosEstudio[index].ritmo = parseFloat(nuevoRitmo) || 100;
+        actualizarSeleccionActiva();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function limpiarTomasElemento(index) {
+        if(confirm(`¿Vaciar todas las tomas de "${index + 1}. ${elementosEstudio[index].nombre}"?`)) {
+            elementosEstudio[index].tomas = [];
+            actualizarContadorGlobalTomas();
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function abrirModalNuevoElemento() {
+        let nombre = prompt("Ingrese el nombre del nuevo elemento:");
+        if (!nombre || !nombre.trim()) return;
+        let tipo = prompt("Tipo (Manual / Máquina / Interno):", "Manual");
+        
+        elementosEstudio.push({
+            id: elementosEstudio.length + 1,
+            nombre: nombre.trim(),
+            tipo: tipo ? tipo.trim() : "Manual",
+            tomas: [],
+            ritmo: 100
+        });
+
+        actualizarSelectElementos();
+        renderizarTablaElementos();
+        recalcularTotales();
+    }
+
+    function recalcularTotales() {
+        let sumaPromediosTo = 0;
+        elementosEstudio.forEach(el => {
+            sumaPromediosTo += calcularPromedio(el.tomas);
+        });
+
+        if(!estaCorriendoCiclo && cicloAcumuladoPausa === 0) {
+            document.getElementById('txt-ciclo-total').innerText = sumaPromediosTo.toFixed(2);
+        }
+        document.getElementById('txt-suma-to').innerText = sumaPromediosTo.toFixed(2) + " s";
+
+        let taktEl = document.getElementById('input-takt');
+        let taktInput = taktEl ? taktEl.value.replace('s', '').trim() : "48.04";
+        let taktVal = parseFloat(taktInput) || 48.04;
+        let diferencia = taktVal - sumaPromediosTo;
+        let porcentajeMedido = taktVal > 0 ? ((sumaPromediosTo / taktVal) * 100).toFixed(1) : 0;
+
+        let textoRemanente = diferencia >= 0 
+            ? `+${diferencia.toFixed(2)} s lib. (${porcentajeMedido}% medido)` 
+            : `${diferencia.toFixed(2)} s sobre Takt`;
+        
+        document.getElementById('txt-remanente').innerText = textoRemanente;
+    }
+
+    function toggleCronometroCiclo() {
+        const btn = document.getElementById('b-ciclo-start');
+        if (!estaCorriendoCiclo) {
+            estaCorriendoCiclo = true;
+            btn.innerText = "⏸ Pausar";
+            btn.className = "bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+            
+            cicloInicio = Date.now() - cicloAcumuladoPausa;
+            cicloInterval = setInterval(() => {
+                let transcurrido = Date.now() - cicloInicio;
+                document.getElementById('txt-ciclo-total').innerText = (transcurrido / 1000).toFixed(2);
+            }, 10);
+
+            if (!estaCorriendo) {
+                toggleCronometro();
+            }
+        } else {
+            estaCorriendoCiclo = false;
+            clearInterval(cicloInterval);
+            cicloAcumuladoPausa = Date.now() - cicloInicio;
+            btn.innerText = "▶ Reanudar";
+            btn.className = "bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+
+            if (estaCorriendo) {
+                pausarCronometro();
+            }
+        }
+    }
+
+    function resetCronometroCiclo() {
+        estaCorriendoCiclo = false;
+        clearInterval(cicloInterval);
+        cicloAcumuladoPausa = 0;
+        cicloInicio = 0;
+        const btn = document.getElementById('b-ciclo-start');
+        btn.innerText = "▶ Iniciar";
+        btn.className = "bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition";
+        recalcularTotales();
+    }
+
+    function actualizarRitmo(val) {
+        document.getElementById('ritmo-val').innerText = val + ' %';
+        let indexSel = document.getElementById('select-elemento').value;
+        if(elementosEstudio[indexSel]) {
+            elementosEstudio[indexSel].ritmo = parseInt(val);
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function actualizarSeleccionActiva() {
+        let indexSel = document.getElementById('select-elemento').value;
+        if(elementosEstudio[indexSel]) {
+            document.getElementById('range-ritmo').value = elementosEstudio[indexSel].ritmo;
+            document.getElementById('ritmo-val').innerText = elementosEstudio[indexSel].ritmo + ' %';
+        }
+    }
+
+    function toggleCronometro() {
+        const btn = document.getElementById('b-start');
+        if (!estaCorriendo) {
+            estaCorriendo = true;
+            btn.innerText = "⏸ Pausar";
+            btn.className = "flex-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition";
+            
+            tiempoInicioElemento = Date.now() - acumuladoPausaElemento;
+            timerInterval = setInterval(() => {
+                let transcurridoElemento = Date.now() - tiempoInicioElemento;
+                document.getElementById('display-cronometro').innerText = formatearTiempo(transcurridoElemento);
+                
+                let acumuladoVisual = tiempoAcumuladoGeneralMs + transcurridoElemento;
+                document.getElementById('txt-acumulado').innerText = formatearTiempo(acumuladoVisual);
+            }, 10);
+        } else {
+            pausarCronometro();
+        }
+    }
+
+    function pausarCronometro() {
+        if (!estaCorriendo) return;
+        estaCorriendo = false;
+        clearInterval(timerInterval);
+        acumuladoPausaElemento = Date.now() - tiempoInicioElemento;
+        const btn = document.getElementById('b-start');
+        btn.innerText = "▶ Reanudar";
+        btn.className = "flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-lg shadow transition";
+    }
+
+    function resetCronometro() {
+        if(confirm("¿Desea reiniciar el cronómetro y borrar todas las tomas de los elementos?")) {
+            pausarCronometro();
+            acumuladoPausaElemento = 0;
+            tiempoInicioElemento = 0;
+            tiempoAcumuladoGeneralMs = 0;
+            contadorTomasTotales = 0;
+            
+            document.getElementById('display-cronometro').innerText = "00:00.00";
+            document.getElementById('txt-acumulado').innerText = "00:00.00";
+            document.getElementById('txt-lap').innerText = "00:00.00";
+            document.getElementById('txt-tomas').innerText = "Tomas: 0";
+            
+            const btn = document.getElementById('b-start');
+            btn.innerText = "▶ Iniciar / Parar";
+
+            elementosEstudio.forEach(el => {
+                el.tomas = [];
+            });
+
+            renderizarTablaElementos();
+            recalcularTotales();
+        }
+    }
+
+    function registrarLap() {
+        let ahora = Date.now();
+        if (!estaCorriendo) return;
+        let tiempoObservadoMs = ahora - tiempoInicioElemento;
+        if (tiempoObservadoMs < 50) return;
+
+        let tiempoSeg = parseFloat((tiempoObservadoMs / 1000).toFixed(2));
+        contadorTomasTotales++;
+        tiempoAcumuladoGeneralMs += tiempoObservadoMs;
+
+        let selectEl = document.getElementById('select-elemento');
+        let indexSel = parseInt(selectEl.value);
+        if(!isNaN(indexSel) && elementosEstudio[indexSel]) {
+            elementosEstudio[indexSel].tomas.push(tiempoSeg);
+            renderizarTablaElementos();
+            recalcularTotales();
+            
+            let siguienteIndex = (indexSel + 1) % elementosEstudio.length;
+            selectEl.value = siguienteIndex;
+            actualizarSeleccionActiva();
+        }
+
+        document.getElementById('txt-lap').innerText = formatearTiempo(tiempoObservadoMs);
+        document.getElementById('txt-acumulado').innerText = formatearTiempo(tiempoAcumuladoGeneralMs);
+        document.getElementById('txt-tomas').innerText = "Tomas: " + contadorTomasTotales;
+
+        tiempoInicioElemento = Date.now();
+        document.getElementById('display-cronometro').innerText = "00:00.00";
+    }
+
+    function formatearTiempo(ms) {
+        let min = Math.floor(ms / 60000);
+        let seg = Math.floor((ms % 60000) / 1000);
+        let cent = Math.floor((ms % 1000) / 10);
+        return (min < 10 ? "0" : "") + min + ":" + 
+               (seg < 10 ? "0" : "") + seg + "." + 
+               (cent < 10 ? "0" : "") + cent;
+    }
+
+    function enviarAGoogleSheets() {
+        const urlGoogleScript = "https://script.google.com/macros/s/AKfycbyfGLHl4yMe4zGbstosCyJAMwBIUuWBseR_egpoNOqKqx4fme7rh_drkNAEt1cD4y-Uig/exec";
+        let cicloTotalVal = document.getElementById('txt-ciclo-total').innerText.replace('s', '').trim();
+        
+        let elementosParaEnviar = elementosEstudio.map((el, idx) => {
+            return {
+                nombre: `${idx + 1}. ${el.nombre}`,
+                tipo: el.tipo,
+                tomas: el.tomas,
+                ritmo: el.ritmo
+            };
+        });
+
+        let datosEstudio = {
+            estudio: document.getElementById('input-estudio').value,
+            operario: document.getElementById('input-operario').value,
+            taktTime: document.getElementById('input-takt').value,
+            insertos: parseInt(document.getElementById('input-insertos').value) || 0,
+            izaje: parseInt(document.getElementById('input-izaje').value) || 0,
+            cicloTotalOperacion: cicloTotalVal,
+            elementos: elementosParaEnviar
+        };
+
+        let btnOriginal = document.querySelector('button[onclick="enviarAGoogleSheets()"]');
+        let textoAntiguo = btnOriginal.innerHTML;
+        btnOriginal.innerHTML = "<span>⏳</span><span>Enviando...</span>";
+        btnOriginal.disabled = true;
+
+        fetch(urlGoogleScript, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(datosEstudio)
+        })
+        .then(() => {
+            alert("¡Estudio enviado a Google Sheets con éxito!");
+            btnOriginal.innerHTML = textoAntiguo;
+            btnOriginal.disabled = false;
+        })
+        .catch(error => {
+            console.error("Error:", error);
+            alert("Hubo un error al enviar los datos.");
+            btnOriginal.innerHTML = textoAntiguo;
+            btnOriginal.disabled = false;
+        });
+    }
+
+    function exportarJSON() {
+        let elementosParaExportar = elementosEstudio.map((el, idx) => {
+            return {
+                nombre: `${idx + 1}. ${el.nombre}`,
+                tipo: el.tipo,
+                tomas: el.tomas,
+                ritmo: el.ritmo
+            };
+        });
+
+        let datosEstudio = {
+            estudio: document.getElementById('input-estudio').value,
+            operario: document.getElementById('input-operario').value,
+            taktTime: document.getElementById('input-takt').value,
+            insertos: parseInt(document.getElementById('input-insertos').value) || 0,
+            izaje: parseInt(document.getElementById('input-izaje').value) || 0,
+            cicloTotalOperacion: document.getElementById('txt-ciclo-total').innerText,
+            elementos: elementosParaExportar
+        };
+        let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(datosEstudio, null, 2));
+        let a = document.createElement('a');
+        a.href = dataStr;
+        a.download = "IE_Pro_Respaldo_Estudio.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+</script>
